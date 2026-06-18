@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Галактика для Лины 🤍</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body {
+            background-color: #000000;
+            margin: 0; padding: 0;
+            overflow: hidden; height: 100vh;
+            font-family: 'Press Start 2P', monospace;
+        }
+        .wrapper {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; justify-content: center; align-items: center; z-index: 10;
+        }
+        .pixel-window {
+            background-color: #000000; border: 6px double #ffffff; 
+            width: 400px; max-width: 90%; box-shadow: 12px 12px 0px #1a1a1a;
+        }
+        .window-bar { border-bottom: 4px solid #ffffff; padding: 10px; display: flex; gap: 6px; }
+        .window-dot { width: 8px; height: 8px; border: 2px solid #ffffff; }
+        .window-body { padding: 50px 20px; text-align: center; }
+        .title-text { color: #ffffff; font-size: 13pt; line-height: 1.6; margin: 0 0 45px 0; font-weight: normal; }
+        .btn-container { display: flex; justify-content: center; gap: 30px; }
+        .pixel-btn {
+            background: transparent; color: #ffffff; border: 4px outset #ffffff; 
+            padding: 12px 24px; font-size: 11pt; cursor: pointer;
+            font-family: 'Press Start 2P', monospace; outline: none;
+        }
+        .pixel-btn:hover { background: #ffffff; color: #000000; border: 4px inset #ffffff; }
+        
+        #universeContainer {
+            display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 20; cursor: grab;
+        }
+        #universeContainer:active { cursor: grabbing; }
+        .hint-text { position: absolute; top: 5%; width: 100%; text-align: center; color: rgba(255, 255, 255, 0.6); font-size: 7pt; z-index: 30; pointer-events: none; }
+        .universe-msg { position: absolute; bottom: 6%; width: 100%; text-align: center; color: #ffffff; font-size: 11pt; text-shadow: 0 0 10px #ff3399; z-index: 30; pointer-events: none; }
+        
+        .neon-center-set { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; gap: 15px; z-index: 6; }
+        .neon-text { color: #ffccff; font-size: 26pt; text-align: center; text-shadow: 0 0 5px #ffccff, 0 0 15px #ff3399; }
+        .neon-heart-svg { width: 140px; height: 140px; filter: drop-shadow(0 0 10px #ff3399); }
+        .matrix-bg { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; justify-content: space-between; overflow: hidden; z-index: 1; opacity: 0; transition: opacity 0.2s ease; }
+        .matrix-column { display: flex; flex-direction: column; white-space: nowrap; font-size: 13px; color: rgba(255, 51, 153, 0.45); }
+        .matrix-move { animation: scrollDown 10s linear infinite; }
+        @keyframes scrollDown { 0% { transform: translateY(-50%); } 100% { transform: translateY(0%); } }
+    </style>
+</head>
+<body>
+
+    <div class="wrapper" id="viewInterface">
+        <div class="pixel-window" id="popupWindow">
+            <div class="window-bar"><span class="window-dot"></span><span class="window-dot"></span><span class="window-dot"></span></div>
+            <div class="window-body">
+                <h1 class="title-text">Ты меня любишь?</h1>
+                <div class="btn-container">
+                    <button class="pixel-btn" onclick="triggerYes()">Да</button>
+                    <button class="pixel-btn" onclick="triggerNo()">Нет</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="universeContainer">
+        <div class="hint-text">Космос можно вращать пальцем или мышкой</div>
+        <div class="universe-msg">Урааа мой персик любит меня 🤍</div>
+    </div>
+    
+    <div class="neon-center-set" id="neonSet">
+        <div class="neon-text">ЛЮБЛЮ ТЕБЯ ЛИНА</div>
+        <svg class="neon-heart-svg" viewBox="0 0 24 24" fill="#ffccff"><path d="M12 21.35l-1.45-1.32C5.4,15.36,2,12.28,2,8.5C2,5.42,4.42,3,7.5,3c1.74,0,3.41,0.81,4.5,2.09C13.09,3.81,14.76,3,16.5,3C19.58,3,22,5.42,22,8.5c0,3.78-3.4,6.86-8.55,11.54L12,21.35z"/></svg>
+    </div>
+
+    <div class="matrix-bg" id="bgContainer"></div>
+
+    <script>
+        const bgContainer = document.getElementById('bgContainer');
+        function buildMatrixBackground() {
+            bgContainer.innerHTML = '';
+            const charWidth = 160; const columnCount = Math.ceil(window.innerWidth / charWidth) + 1;
+            let textBlock = ""; for (let i = 0; i < 60; i++) { textBlock += "ЛЮБЛЮ ТЕБЯ ЛИНА<br>"; }
+            for (let i = 0; i < columnCount; i++) {
+                const col = document.createElement('div'); col.className = 'matrix-column';
+                const moveDiv = document.createElement('div'); moveDiv.className = 'matrix-move'; moveDiv.innerHTML = textBlock + textBlock;
+                col.style.opacity = (Math.random() * 0.5 + 0.3).toFixed(2); moveDiv.style.animationDelay = (Math.random() * -10) + 's';
+                col.appendChild(moveDiv); bgContainer.appendChild(col);
+            }
+        }
+
+        const loveWords = [
+            "Я люблю тебя", "I love you", "❤️🤍😍", "Je t'aime", "💕💞💓", "Te amo", 
+            "Ti amo", "💖💘💋", "愛してる", "Ich liebe dich", "❤️‍🔥❤️‍🔥", "사랑해", 
+            "我爱你", "Eu te amo", "💋💋💋", "Seni seviyorum", "Я цябе кахаю", "💓💓", 
+            "Te iubesc", "Volim te", "Kocham cię", "Я люблю тебе", "😍🥰", "Szeretlek",
+            "Jeg elsker dig", "Rakastan sinua", "🤍🤍🤍", "Inhobbok", "Mahal kita", "❤️‍🔥"
+        ];
+
+        let scene, camera, renderer, textNodes = [], kittyGroup, starHearts = [];
+        let targetRotationX = 0, targetRotationY = 0, mouseX = 0, mouseY = 0, isDragging = false;
+
+        // Создание 3D модели Hello Kitty средствами геометрии Three.js
+        function create3DKitty() {
+            const kitty = new THREE.Group();
+
+            // Материалы
+            const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const blackMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+            const yellowMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 });
+            const pinkMat = new THREE.MeshBasicMaterial({ color: 0xff3399 });
+
+            // 1. Голова (Слегка сплюснутая сфера)
+            const headGeo = new THREE.SphereGeometry(1.8, 32, 32);
+            const head = new THREE.Mesh(headGeo, whiteMat);
+            head.scale.set(1.2, 0.9, 1);
+            kitty.add(head);
+
+            // 2. Ушки (Конусы)
+            const earGeo = new THREE.ConeGeometry(0.5, 0.9, 4);
+            
+            const earLeft = new THREE.Mesh(earGeo, whiteMat);
+            earLeft.position.set(-1.1, 1.2, 0);
+            earLeft.rotation.z = 0.4;
+            kitty.add(earLeft);
+
+            const earRight = new THREE.Mesh(earGeo, whiteMat);
+            earRight.position.set(1.1, 1.2, 0);
+            earRight.rotation.z = -0.4;
+            kitty.add(earRight);
+
+            // 3. Глазки
+            const eyeGeo = new THREE.SphereGeometry(0.18, 16, 16);
+            
+            const eyeLeft = new THREE.Mesh(eyeGeo, blackMat);
+            eyeLeft.position.set(-0.6, 0.1, 1.5);
+            kitty.add(eyeLeft);
+
+            const eyeRight = new THREE.Mesh(eyeGeo, blackMat);
+            eyeRight.position.set(0.6, 0.1, 1.5);
+            kitty.add(eyeRight);
+
+            // 4. Носик
+            const noseGeo = new THREE.SphereGeometry(0.14, 16, 16);
+            const nose = new THREE.Mesh(noseGeo, yellowMat);
+            nose.scale.set(1.3, 1, 1);
+            nose.position.set(0, -0.2, 1.6);
+            kitty.add(nose);
+            // 5. Розовый бантик на правом ушке
+            const bowGroup = new THREE.Group();
+            const bowKnotGeo = new THREE.SphereGeometry(0.2, 16, 16);
+            const knot = new THREE.Mesh(bowKnotGeo, pinkMat);
+            bowGroup.add(knot);
+
+            const sideGeo = new THREE.ConeGeometry(0.25, 0.5, 4);
+            const bowLeft = new THREE.Mesh(sideGeo, pinkMat);
+            bowLeft.position.set(-0.3, 0, 0);
+            bowLeft.rotation.z = Math.PI / 2;
+            bowGroup.add(bowLeft);
+
+            const bowRight = new THREE.Mesh(sideGeo, pinkMat);
+            bowRight.position.set(0.3, 0, 0);
+            bowRight.rotation.z = -Math.PI / 2;
+            bowGroup.add(bowRight);
+
+            bowGroup.position.set(0.8, 0.9, 1.1);
+            bowGroup.rotation.set(0, 0.3, -0.2);
+            kitty.add(bowGroup);
+
+            return kitty;
+        }
+
+        // Математическая формула распределения звезд по форме сердца
+        function getHeartPoint(t, scale) {
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+            return new THREE.Vector3(x * scale * 0.4, y * scale * 0.4, 0);
+        }
+
+        function init3DUniverse() {
+            const container = document.getElementById('universeContainer');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 50;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // КРУЖЕНИЕ И ПУЛЬСАЦИЯ ЗВЕЗДНЫХ СЕРДЕЦ
+            const starCountPerLock = 1000;
+            const textures = createStarTexture();
+
+            const createHeartStarSystem = (rotX, rotY, colorHex) => {
+                const geo = new THREE.BufferGeometry();
+                const positions = new Float32Array(starCountPerLock * 3);
+                const uvs = new Float32Array(starCountPerLock * 2);
+
+                for(let i=0; i<starCountPerLock; i++) {
+                    const t = (i / starCountPerLock) * Math.PI * 2;
+                    // Создаем базовое сердце из звезд + случайное смещение для эффекта облака пыли
+                    const basePoint = getHeartPoint(t, 1.5);
+                    const noiseX = (Math.random() - 0.5) * 2.5;
+                    const noiseY = (Math.random() - 0.5) * 2.5;
+                    const noiseZ = (Math.random() - 0.5) * 2.5;
+
+                    positions[i*3] = basePoint.x + noiseX;
+                    positions[i*3+1] = basePoint.y + noiseY;
+                    positions[i*3+2] = basePoint.z + noiseZ;
+                }
+
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const mat = new THREE.PointsMaterial({
+                    color: colorHex, size: 0.4, map: textures, transparent: true, opacity: 0.9,
+                    blending: THREE.AdditiveBlending, depthWrite: false
+                });
+
+                const pSystem = new THREE.Points(geo, mat);
+                pSystem.rotation.x = rotX;
+                pSystem.rotation.y = rotY;
+                scene.add(pSystem);
+                return pSystem;
+            };
+
+            // Добавляем 3 звездных переплетенных диска-сердца (как на видео)
+            starHearts.push(createHeartStarSystem(0, 0, 0xff3399));
+            starHearts.push(createHeartStarSystem(Math.PI / 2.5, Math.PI / 4, 0xcc00ff));
+            starHearts.push(createHeartStarSystem(-Math.PI / 3, -Math.PI / 6, 0xff66cc));
+
+            // ДОБАВЛЯЕМ 3D HELLO KITTY В ЦЕНТР
+            kittyGroup = create3DKitty();
+            scene.add(kittyGroup);
+            // ДАЛЕКИЙ ЗВЕЗДНЫЙ ФОН (Чтобы космос не был пустым и темным)
+            const bgStarsGeo = new THREE.BufferGeometry();
+            const bgStarsCount = 800;
+            const bgPositions = new Float32Array(bgStarsCount * 3);
+            for(let i=0; i<bgStarsCount; i++) {
+                const r = 80 + Math.random() * 100;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos((Math.random() * 2) - 1);
+                bgPositions[i*3] = r * Math.sin(phi) * Math.cos(theta);
+                bgPositions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+                bgPositions[i*3+2] = r * Math.cos(phi);
+            }
+            bgStarsGeo.setAttribute('position', new THREE.BufferAttribute(bgPositions, 3));
+            const bgStarsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.5 });
+            const bgUniverse = new THREE.Points(bgStarsGeo, bgStarsMat);
+            scene.add(bgUniverse);
+
+            // ВЫРАЗИТЕЛЬНЫЙ МЕДЛЕННЫЙ ТЕКСТ НА ОРБИТАХ
+            loveWords.forEach((word, index) => {
+                const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+                canvas.width = 512; canvas.height = 90;
+                ctx.font = 'bold 28px "Press Start 2P", monospace';
+                ctx.fillStyle = index % 2 === 0 ? '#ffffff' : '#ff3399';
+                ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 18;
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(word, 256, 45);
+
+                const tex = new THREE.CanvasTexture(canvas);
+                const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+                const mesh = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.8), mat);
+
+                const radius = 22 + (index * 0.7); const theta = Math.random() * Math.PI * 2;
+                mesh.position.set(radius * Math.cos(theta), (Math.random() - 0.5) * 16, radius * Math.sin(theta));
+                mesh.userData = { radius: radius, angle: theta, speed: 0.001 + Math.random() * 0.0015 };
+                
+                scene.add(mesh); textNodes.push(mesh);
+            });
+
+            // Трекинг мыши/пальца
+            const onMove = (x, y) => { if (!isDragging) return; targetRotationY += (x - mouseX) * 0.005; targetRotationX += (y - mouseY) * 0.005; mouseX = x; mouseY = y; };
+            window.addEventListener('mousedown', e => { isDragging = true; mouseX = e.clientX; mouseY = e.clientY; });
+            window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', () => isDragging = false);
+            window.addEventListener('touchstart', e => { isDragging = true; mouseX = e.touches[0].clientX; mouseY = e.touches[0].clientY; });
+            window.addEventListener('touchmove', e => onMove(e.touches[0].clientX, e.touches[0].clientY));
+            window.addEventListener('touchend', () => isDragging = false);
+
+            animate();
+        }
+
+        // Генерация текстуры круглой неоновой светящейся звезды
+        function createStarTexture() {
+            const canvas = document.createElement('canvas'); canvas.width = 16; canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(8,8,0, 8,8,8);
+            grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = grad; ctx.fillRect(0,0,16,16);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Вращение камеры пользователем
+            scene.rotation.y += (targetRotationY - scene.rotation.y) * 0.05;
+            scene.rotation.x += (targetRotationX - scene.rotation.x) * 0.05;
+
+            // 1. Вращение 3D Hello Kitty в центре сингулярности
+            if (kittyGroup) {
+                kittyGroup.rotation.y += 0.015;
+            }
+            // 2. Медленное вращение звездных дисков-сердец вокруг осей
+            starHearts.forEach((system, i) => {
+                system.rotation.z += 0.004 * (i + 1);
+            });
+
+            // 3. ЭФФЕКТ СЕРДЦЕБИЕНИЯ ДЛЯ ЗВЕЗДНЫХ СЕРДЕЦ И HELLO KITTY
+            const pulseTime = (Date.now() / 1000 % 1.5);
+            let pulseScale = 1.0;
+            if (pulseTime < 0.25) {
+                pulseScale = THREE.MathUtils.lerp(1.0, 0.85, pulseTime / 0.25); // Сжатие
+            } else if (pulseTime < 0.5) {
+                pulseScale = THREE.MathUtils.lerp(0.85, 1.1, (pulseTime - 0.25) / 0.25); // Взрывной удар
+            } else {
+                pulseScale = THREE.MathUtils.lerp(1.1, 1.0, (pulseTime - 0.5) / 1.0); // Возврат в норму
+            }
+
+            starHearts.forEach(system => {
+                system.scale.set(pulseScale, pulseScale, pulseScale);
+            });
+            if(kittyGroup) {
+                // Китти бьется в унисон с сердцем космоса!
+                kittyGroup.scale.set(pulseScale, pulseScale, pulseScale);
+            }
+
+            // Медленный полет выразительных слов по орбитам
+            textNodes.forEach(mesh => {
+                mesh.userData.angle += mesh.userData.speed;
+                mesh.position.x = mesh.userData.radius * Math.cos(mesh.userData.angle);
+                mesh.position.z = mesh.userData.radius * Math.sin(mesh.userData.angle);
+                mesh.lookAt(camera.position);
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        function triggerYes() {
+            document.getElementById('viewInterface').style.display = 'none';
+            document.getElementById('universeContainer').style.display = 'block';
+            init3DUniverse();
+        }
+
+        function triggerNo() {
+            const frame = document.getElementById('popupWindow');
+            frame.style.transform = 'translate(4px, 4px)';
+            setTimeout(() => {
+                document.getElementById('viewInterface').style.display = 'none';
+                buildMatrixBackground(); bgContainer.style.display = 'flex';
+                setTimeout(() => bgContainer.style.opacity = '1', 10);
+                document.getElementById('neonSet').style.display = 'flex';
+            }, 150);
+        }
+
+        window.addEventListener('resize', () => {
+            if(camera && renderer) {
+                camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        });
+    </script>
+</body>
+</html>
